@@ -1,8 +1,8 @@
+import AgenticContext from "./pages/AgenticContext.jsx";
 import Applicant from "./pages/Applicant.jsx";
 import Architecture from "./pages/Architecture.jsx";
 import Cases from "./pages/Cases.jsx";
 import Command from "./pages/Command.jsx";
-import Context from "./pages/Context.jsx";
 import Detection from "./pages/Detection.jsx";
 import FraudDetection from "./pages/FraudDetection.jsx";
 import Governance from "./pages/Governance.jsx";
@@ -18,14 +18,14 @@ const ICON = {
   arch: <path d="M4 5h6v5H4zM14 5h6v5h-6zM9 15h6v5H9zM7 10v3h10v-3M12 13v2" />,
   lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3" />,
   layers: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />,
-  graph: <path d="M12 5a2 2 0 100-4 2 2 0 000 4zM5 21a2 2 0 100-4 2 2 0 000 4zM19 21a2 2 0 100-4 2 2 0 000 4zM12 5v6M12 11l-6 6M12 11l6 6M9 11h6" />,
+  graph: <path d="M6 6h.01M18 6h.01M12 18h.01M6 6l6 12 6-12M6 6h12" />,
   gear: <path d="M12 8a4 4 0 100 8 4 4 0 000-8zM3 12h2M19 12h2M12 3v2M12 19v2" />,
 };
 
 const NAV = [
   ["Investigations", [["/", "Command center", "home"], ["/cases", "Case queue", "queue"]]],
   ["Detection", [["/detection", "Detection models", "shield"], ["/rules", "Rule studio", "spark"]]],
-  ["Platform", [["/architecture", "Architecture", "arch"], ["/fraud-detection", "Fraud detection", "layers"], ["/context", "Agentic context", "graph"], ["/governance", "Access & governance", "lock"], ["/settings", "Settings", "gear"]]],
+  ["Platform", [["/architecture", "Architecture", "arch"], ["/fraud-detection", "Fraud detection", "layers"], ["/agentic-context", "Agentic context", "graph"], ["/governance", "Access & governance", "lock"], ["/settings", "Settings", "gear"]]],
 ];
 
 function PersonaSwitch({ personas }) {
@@ -74,7 +74,7 @@ export default function App() {
   else if (route.startsWith("/rules")) page = <RuleStudio />;
   else if (route.startsWith("/architecture")) page = <Architecture />;
   else if (route.startsWith("/fraud-detection")) page = <FraudDetection />;
-  else if (route.startsWith("/context")) page = <Context />;
+  else if (route.startsWith("/agentic-context")) page = <AgenticContext />;
   else if (route.startsWith("/governance")) page = <Governance />;
   else if (route.startsWith("/settings")) page = <Settings />;
   else page = <Command />;
