@@ -14,6 +14,7 @@ CLI = "/opt/homebrew/bin/databricks"
 TITLE = "DOL UI Claims Integrity Investigator"
 
 TABLES = {
+    "mv_ui_claims_integrity": "Governed metric view: claimants, flagged claimants, fraud and ineligible claimants, payments at risk and flag rate by state, status and detection technique. Use it for any count or dollar total so answers match the analyst app.",
     "gold_applicant_profile": "One row per claimant resolved across states by SSN hash (applicant_key = ssn_hash). Names, DOB, states, total paid, latest status.",
     "gold_claims": "One row per state claim: status, weeks paid, total paid, weekly benefit, employer, separation reason, bank token, device, IP subnet, zero work search weeks.",
     "gold_claim_weeks": "Week-by-week status and payment for every claim, including work search contacts.",

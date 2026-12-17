@@ -44,6 +44,13 @@ x-custom-rules: &custom_rules_task
     python_file: ../src/jobs/apply_custom_rules.py
     parameters: ["--catalog", "{{job.parameters.catalog}}", "--schema", "{{job.parameters.schema}}", "--lakebase_endpoint", "projects/${var.postgres_project_id}/branches/${var.lakebase_branch}/endpoints/primary"]
 
+x-semantics: &semantics_task
+  task_key: publish_semantics
+  environment_key: serverless_default
+  spark_python_task:
+    python_file: ../src/jobs/publish_semantics.py
+    parameters: ["--catalog", "{{job.parameters.catalog}}", "--schema", "{{job.parameters.schema}}", "--ontology_path", "${workspace.file_path}/ontology"]
+
 x-env: &serverless_env
   - environment_key: serverless_default
     spec:
@@ -53,6 +60,7 @@ x-env: &serverless_env
         - scikit-learn
         - mlflow>=3.1
         - requests
+        - pyyaml
   - environment_key: lakebase_client
     spec:
       environment_version: "3"
@@ -151,6 +159,11 @@ resources:
               genie_space_id: "{{job.parameters.genie_space_id}}"
               max_cases: "8"
 
+        - <<: *semantics_task
+          depends_on:
+            - task_key: genie_agent_review
+            - task_key: apply_custom_rules
+
     dol_ui_stream_and_score:
       name: "[${bundle.target}] DOL UI - stream new state events and rescore"
       description: Streams any events still waiting in the state outboxes through Zerobus, delivers any held-back Michigan batch files for Auto Loader, commits held-back status changes in the Delta Sharing states, runs the pipeline incrementally, and rescores.
@@ -208,3 +221,8 @@ resources:
           spark_python_task:
             python_file: ../src/jobs/train_eval.py
             parameters: ["--catalog", "{{job.parameters.catalog}}", "--schema", "{{job.parameters.schema}}"]
+
+        - <<: *semantics_task
+          depends_on:
+            - task_key: train_eval_fraud_model
+            - task_key: apply_custom_rules

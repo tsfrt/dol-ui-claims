@@ -285,3 +285,32 @@ SELECT 'ML-01', 'Behavioral fraud pattern', 'fraud', 'ml', count(DISTINCT c.appl
 FROM {T}.gold_claims c JOIN ml USING (applicant_key) WHERE ml.ml_flag AND c.state_code = :s
 ORDER BY claimants DESC
 """
+
+CONTEXT_LAYERS = f"""
+WITH t AS (
+  SELECT table_name, table_type, coalesce(comment, '') <> '' AS commented,
+    CASE WHEN table_type = 'METRIC_VIEW' THEN 'Metric views'
+      WHEN table_name LIKE 'bronze%' OR table_name LIKE 'silver%' THEN 'Bronze and silver'
+      WHEN table_name LIKE 'gold%' THEN 'Gold'
+      WHEN table_name LIKE 'intel%' THEN 'Federal intel'
+      WHEN table_name LIKE 'ml\\_%' THEN 'Model evaluation'
+      ELSE 'Reference' END AS layer
+  FROM {UC_CATALOG}.information_schema.tables
+  WHERE table_schema = '{UC_SCHEMA}' AND table_name NOT LIKE '\\_\\_%' AND table_name NOT LIKE 'event_log%'
+),
+c AS (
+  SELECT table_name, count(*) AS columns, count_if(coalesce(comment, '') <> '') AS commented_columns
+  FROM {UC_CATALOG}.information_schema.columns WHERE table_schema = '{UC_SCHEMA}' GROUP BY table_name
+)
+SELECT layer, count(*) AS tables, count_if(commented) AS commented_tables,
+  sum(coalesce(c.columns, 0)) AS columns, sum(coalesce(c.commented_columns, 0)) AS commented_columns
+FROM t LEFT JOIN c USING (table_name) GROUP BY layer
+"""
+
+CONTEXT_OBJECTS = f"""
+SELECT
+  (SELECT count(*) FROM {UC_CATALOG}.information_schema.column_tags WHERE schema_name = '{UC_SCHEMA}') AS tagged_columns,
+  (SELECT count(DISTINCT tag_name) FROM {UC_CATALOG}.information_schema.column_tags WHERE schema_name = '{UC_SCHEMA}') AS tag_keys,
+  (SELECT count(*) FROM {UC_CATALOG}.information_schema.routines WHERE routine_schema = '{UC_SCHEMA}') AS functions,
+  (SELECT count(*) FROM {UC_CATALOG}.information_schema.volumes WHERE volume_schema = '{UC_SCHEMA}') AS volumes
+"""

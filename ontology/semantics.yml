@@ -1,0 +1,143 @@
+# Table and column comments for the tables jobs write with saveAsTable. Pipeline tables carry
+# their comments in src/pipelines. src/jobs/publish_semantics.py applies this file after every rebuild.
+tables:
+  intel_ssa_death_master:
+    comment: SSA Death Master File extract matched on SSN hash. A UI claim filed after the date of death is fraud (rule FR-01).
+    columns:
+      ssn_hash: SHA-256 hash of the full SSN; the join key to claims and every other intel source
+      date_of_death: Date of death SSA reports for the SSN
+      source: Originating SSA file
+  intel_bop_inmates:
+    comment: Federal Bureau of Prisons SENTRY custody records. Certifying weeks while in custody means the claimant was not able and available (rule FR-02).
+    columns:
+      ssn_hash: SHA-256 hash of the full SSN
+      facility: BOP facility holding the person
+      admit_date: Custody start date
+      release_date: Custody end date; null while still in custody
+      source: Originating BOP feed
+  intel_ndnh_quarterly_wages:
+    comment: HHS National Directory of New Hires quarterly wage records. Wages from another employer during certified weeks are working while claiming (FR-03); base-period wages decide monetary eligibility (EL-01).
+    columns:
+      ssn_hash: SHA-256 hash of the full SSN
+      quarter: Calendar quarter label, for example 2026Q1
+      quarter_start: First day of the quarter
+      employer_name: Employer that reported the wages
+      employer_fein: Employer federal EIN
+      reporting_state: State that reported the wage record
+      wages: Wages reported for the quarter in US dollars
+  intel_ssa_identity:
+    comment: SSA identity verification (SSOLV) records. A name or date of birth that does not match SSA for the SSN indicates a stolen identity (FR-05).
+    columns:
+      ssn_hash: SHA-256 hash of the full SSN
+      first_name: First name SSA holds for the SSN
+      last_name: Last name SSA holds for the SSN
+      dob: Date of birth SSA holds for the SSN
+      verification_code: SSOLV verification result code
+  intel_treasury_dnp:
+    comment: Treasury Do Not Pay working-system list. A listed claimant must not receive federally funded payments (FR-06).
+    columns:
+      ssn_hash: SHA-256 hash of the full SSN
+      list_name: Do Not Pay source list
+      reason: Reason the person is listed
+      listed_date: Date the person was listed
+  intel_bls_laus:
+    comment: BLS Local Area Unemployment Statistics by county and month, used as labor-market context for claim volumes.
+    columns:
+      state_code: Two-letter state code
+      county: County name
+      period: Reference month
+      labor_force: Civilian labor force
+      unemployment_rate: Unemployment rate as a fraction
+  ref_state_programs:
+    comment: State UI program parameters used by eligibility rules.
+    columns:
+      state_code: Two-letter state code
+      state_name: State name
+      agency: State workforce agency that administers UI
+      system: State UI claims system
+      min_base_wages: Minimum base-period wages for monetary eligibility (EL-01)
+      max_weeks: Maximum weeks of benefits in a benefit year (EL-04)
+      max_wba: Maximum weekly benefit amount
+      work_search_required: Work search contacts required per certified week (EL-03)
+  ref_applicants:
+    comment: Synthetic population with ground-truth labels. Used only to train and evaluate the model and backtest analyst rules; production data would use adjudicated outcomes instead.
+    columns:
+      applicant_key: Cross-state claimant key derived from the SSN hash
+      label_fraud: 1 when the synthetic claimant is fraudulent
+      label_ineligible: 1 when the synthetic claimant is ineligible
+      ring_id: Fraud ring the claimant belongs to, if any
+      category: Ground-truth category (fraud, eligibility or clean)
+      story: Scenario the generator used for this claimant
+  ref_data_entitlements:
+    comment: Data entitlements registry. Unity Catalog ABAC row filters and column masks read it to decide which states and PII each principal sees.
+    columns:
+      principal: User, group or service principal application ID
+      display_name: Readable name of the principal
+      role: Role the entitlement represents
+      state_scope: States whose rows the principal may see; '*' means all
+      pii_cleared: True when names, SSNs and dates of birth are shown unmasked
+  gold_ml_scores:
+    comment: Behavioral fraud model score for every claimant, with the features that drove it. The model never sees intel matches or rule results.
+    columns:
+      applicant_key: Cross-state claimant key
+      ml_score: Probability of fraud from the behavioral model, 0 to 1
+      risk_band: Score band used for triage
+      drivers: Features that contributed most to this claimant's score
+      shared_bank_claimants: Other claimants paid into the same bank account
+      shared_device_claimants: Other claimants filing from the same device
+      shared_subnet_claimants: Other claimants filing from the same IP subnet
+      employer_claimants: Claimants citing the same separating employer
+      base_quarters_with_wages: Base-period quarters with reported wages
+      model_version: Unity Catalog model version that produced the score
+  gold_ml_findings:
+    comment: Claimants whose behavioral model score is at or above the evaluated threshold, as findings in the same shape as rule findings (rule ML-01).
+  gold_agent_findings:
+    comment: Genie Agent mode investigation verdicts per claimant, with the written report and the SQL the agent ran.
+    columns:
+      verdict: FRAUD, INELIGIBLE, ELIGIBLE or NEEDS_REVIEW
+      summary: One-paragraph summary of the agent's reasoning
+      report: Full investigation report in Markdown
+      sql_count: Number of SQL queries the agent ran
+      steps_json: Ordered investigation steps, including each SQL statement
+      review_bucket: Why the case was selected for agent review
+  ml_model_metrics:
+    comment: Held-out evaluation metrics for each model version (ROC AUC, precision, recall, lift over rules).
+    columns:
+      metric: Metric name, for example roc_auc, precision, recall or ml_only_true_fraud
+      value: Metric value
+      model_name: Unity Catalog registered model name
+      model_version: Unity Catalog model version
+      run_id: MLflow run that trained and evaluated this version
+      trained_at: When this version was trained
+  ml_roc_curve:
+    comment: ROC curve points for each model version.
+    columns:
+      fpr: False positive rate at the threshold
+      tpr: True positive rate at the threshold
+      threshold: Score threshold
+      model_name: Unity Catalog registered model name
+      model_version: Unity Catalog model version
+      run_id: MLflow run that trained and evaluated this version
+      trained_at: When this version was trained
+  ml_feature_importance:
+    comment: Permutation feature importance (drop in ROC AUC) for each model version.
+    columns:
+      feature: Feature column name in gold_ml_scores
+      label: Readable feature name
+      importance: Drop in held-out ROC AUC when the feature is shuffled
+      model_name: Unity Catalog registered model name
+      model_version: Unity Catalog model version
+      run_id: MLflow run that trained and evaluated this version
+      trained_at: When this version was trained
+  ref_state_outbox:
+    comment: Synthetic state UI claim events waiting to be pushed through Zerobus, in each state's own JSON contract.
+    columns:
+      event_id: Unique event ID
+      state_code: Sending state
+      agency: Sending state workforce agency
+      payload: Event JSON exactly as the state sends it
+      event_ts_unix_us: Event time in microseconds since the Unix epoch
+  ref_state_file_outbox:
+    comment: Synthetic Michigan events waiting to be written as weekly MiWAM CSV batch files to the state_drops volume.
+  ref_state_share_outbox:
+    comment: Synthetic Ohio, Colorado and North Carolina events waiting to be committed to the states' shared Delta tables.

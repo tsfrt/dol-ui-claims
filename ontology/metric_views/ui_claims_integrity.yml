@@ -1,0 +1,70 @@
+version: 1.1
+comment: >-
+  Governed UI claims integrity metrics. One row per state claim; flags combine rules, analyst rules, the behavioral
+  model and Genie agent verdicts exactly as the analyst app does, so every agent and dashboard gets the same numbers.
+source: |
+  SELECT c.state_code, c.agency, c.current_status, c.separation_reason, c.claim_id, c.applicant_key, c.total_paid, c.weeks_paid,
+    f.claim_id IS NOT NULL AS rule_flagged, coalesce(f.fraud, false) AS rule_fraud, coalesce(f.elig, false) AS rule_ineligible,
+    m.applicant_key IS NOT NULL AS ml_flagged, a.verdict AS agent_verdict,
+    greatest(coalesce(f.amt, 0D), CASE WHEN m.applicant_key IS NOT NULL OR coalesce(a.verdict IN ('FRAUD', 'INELIGIBLE'), false) THEN c.total_paid ELSE 0D END) AS amount_at_risk
+  FROM {T}.gold_claims c
+  LEFT JOIN (
+    SELECT applicant_key, state_code, claim_id, max(amount_at_risk) AS amt, max(category = 'fraud') AS fraud, max(category = 'eligibility') AS elig
+    FROM (
+      SELECT applicant_key, state_code, claim_id, amount_at_risk, category FROM {T}.gold_check_findings
+      UNION ALL
+      SELECT applicant_key, state_code, claim_id, amount_at_risk, category FROM {T}.gold_custom_rule_findings
+    ) GROUP BY ALL
+  ) f USING (applicant_key, state_code, claim_id)
+  LEFT JOIN (SELECT DISTINCT applicant_key FROM {T}.gold_ml_findings) m USING (applicant_key)
+  LEFT JOIN (SELECT applicant_key, verdict FROM {T}.gold_agent_findings WHERE status = 'completed') a USING (applicant_key)
+dimensions:
+  - name: State
+    expr: state_code
+    comment: Two-letter code of the state that paid the claim
+    synonyms: [state code, paying state]
+  - name: Agency
+    expr: agency
+    comment: State workforce agency
+  - name: Claim status
+    expr: current_status
+    comment: Canonical claim status after mapping each state's own codes
+    synonyms: [status, canonical status]
+  - name: Separation reason
+    expr: separation_reason
+  - name: Flagged by rules
+    expr: rule_flagged
+    comment: A Python or promoted analyst rule fired on the claim
+  - name: Flagged by model
+    expr: ml_flagged
+    comment: The behavioral model scored the claimant at or above its evaluated threshold
+  - name: Agent verdict
+    expr: coalesce(agent_verdict, 'Not reviewed')
+    comment: Genie Agent mode verdict for the claimant
+measures:
+  - name: Claims
+    expr: COUNT(1)
+  - name: Claimants
+    expr: COUNT(DISTINCT applicant_key)
+    comment: Distinct people across all states, resolved on SSN hash
+  - name: Total paid
+    expr: SUM(total_paid)
+    comment: Benefits paid in US dollars
+    synonyms: [benefits paid, payments]
+  - name: Weeks paid
+    expr: SUM(weeks_paid)
+  - name: Flagged claimants
+    expr: COUNT(DISTINCT CASE WHEN rule_flagged OR ml_flagged OR agent_verdict IN ('FRAUD', 'INELIGIBLE') THEN applicant_key END)
+    comment: Claimants with a rule finding, a model flag, or a fraud or ineligible agent verdict
+    synonyms: [flagged, cases]
+  - name: Fraud claimants
+    expr: COUNT(DISTINCT CASE WHEN rule_fraud OR ml_flagged OR agent_verdict = 'FRAUD' THEN applicant_key END)
+  - name: Ineligible claimants
+    expr: COUNT(DISTINCT CASE WHEN rule_ineligible OR agent_verdict = 'INELIGIBLE' THEN applicant_key END)
+  - name: Payments at risk
+    expr: SUM(amount_at_risk)
+    comment: Dollars paid on flagged claims; the rule's own estimate when only a rule fired, otherwise the claim's total paid
+    synonyms: [at risk, improper payments, exposure]
+  - name: Flag rate
+    expr: COUNT(DISTINCT CASE WHEN rule_flagged OR ml_flagged OR agent_verdict IN ('FRAUD', 'INELIGIBLE') THEN applicant_key END) / COUNT(DISTINCT applicant_key)
+    comment: Share of claimants flagged

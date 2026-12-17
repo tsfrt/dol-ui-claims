@@ -1,0 +1,20 @@
+display_name: UI Claims Integrity
+icon: { name: SHIELD_CHECKERED, color: "#22D3EE" }
+subtitle: >-
+  Unemployment insurance claim integrity for the U.S. Department of Labor: state claims, federal intel matches,
+  fraud and eligibility detection, and analyst determinations (synthetic demo data).
+description: |
+  Governed business knowledge for the DOL UI Claims Integrity demo. All person data is synthetic.
+
+  **Who it is for:** federal and state UI integrity analysts, investigators, and the agents that assist them.
+
+  **Rules**
+  - Use the metric view `mv_ui_claims_integrity` for claimant, flag and dollar counts; it matches the analyst app.
+  - A claimant is a person across all states, resolved on SSN hash, never a single state claim.
+  - Fraud and ineligibility are different findings with different remedies; never merge them.
+  - Unity Catalog ABAC policies decide which states and PII a caller sees; agents must not try to work around masks.
+subdomains:
+  claims: State claims normalized into one canonical model
+  detection: Rules, the behavioral model, Genie agent verdicts and analyst rules
+  federal_intel: SSA, BOP, NDNH, ICON and Treasury matching sources
+  governance: Entitlements, masks and row filters

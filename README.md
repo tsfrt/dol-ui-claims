@@ -39,6 +39,13 @@ Delta Sharing switch-over: a provider workspace on another metastore runs `scrip
 
 Lakehouse Federation: `scripts/setup_federation.py` creates Michigan's "UI tax wage records" Postgres database on the Lakebase project (with a read-only password role) and registers it as the foreign catalog `mi_uia_tax`. Registering it needs `CREATE CONNECTION` and `CREATE CATALOG` on the metastore, plus `enable_pg_native_login` on the Lakebase project. The Architecture page shows the federated source once the catalog is readable.
 
+Agentic context: `ontology/` holds the semantic layer as code.
+- **Semantics:** `semantics.yml` has comments for the tables jobs write. The `publish_semantics` task applies them after every rebuild, because reloading a table drops its comments.
+- **Metric view:** `metric_views/ui_claims_integrity.yml` defines `mv_ui_claims_integrity`, whose measures match the app's numbers. The Genie agent uses it too.
+- **Ontology:** `domain.yml` and `pages/*.md` define the Unity Ontology domain and its business-term pages.
+
+`scripts/setup_ontology.py` publishes them through the Ontology Management API, using `--domain ID`, or `--tag-key KEY` to create the domain. Set `ONTOLOGY_DOMAIN` on the app to show each page's publish state on the Agentic context page.
+
 ## Demo walkthrough
 
 1. **Command center:** KPIs, then the state map. Fill shows the flagged share, and arcs show claimants paid by two states for the same weeks. Click a state to see its raw payload, its status vocabulary mapped to canonical, and its field mapping.

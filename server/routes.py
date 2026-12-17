@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from server import db, investigations
+from server import db, investigations, ontology
 from server import rule_studio as rs
 from server import queries as Q
 from server.config import (
@@ -701,6 +701,8 @@ CODE_FILES = {
     "agent": ("src/genie/agent.py", "Genie Agent mode client", "Prompt, streaming Agents API call and verdict parsing, shared by job and app"),
     "agent_review": ("src/jobs/genie_review.py", "Agent batch review notebook", "Selects priority cases and records agent verdicts"),
     "rule_studio": ("server/rule_studio.py", "Rule studio", "Natural language to SQL, contract checks, backtest and promotion gates"),
+    "semantics": ("src/jobs/publish_semantics.py", "Semantic layer publisher", "Applies table and column comments and metric views from ontology/ after every rebuild"),
+    "ontology": ("scripts/setup_ontology.py", "Ontology publisher", "Publishes the domain and business-term pages to Unity Ontology through the management API"),
 }
 GITHUB_REPO_URL = os.environ.get("GITHUB_REPO_URL", "").rstrip("/")
 
@@ -819,6 +821,50 @@ def platform():
         },
         "catalog": f"{UC_CATALOG}.{UC_SCHEMA}",
         "rule_author": rs.ENDPOINT,
+    }
+
+
+def ontology_pages() -> dict:
+    domain = os.environ.get("ONTOLOGY_DOMAIN", "")
+    if not domain:
+        return {}
+    resp = get_workspace_client().api_client.do("GET", "/api/2.0/knowledge/pages", query={"filter": f'domain = "domains/{domain}"', "page_size": 100})
+    return {pg["display_name"]: pg.get("state") for pg in resp.get("pages", [])}
+
+
+@router.get("/context")
+def context():
+    def build():
+        w = get_workspace_client()
+        return parallel(
+            layers=lambda: run_sql(Q.CONTEXT_LAYERS, as_service=True),
+            objects=lambda: run_sql(Q.CONTEXT_OBJECTS, as_service=True)[0],
+            policies=lambda: _attempt(lambda: len(w.api_client.do("GET", f"/api/2.1/unity-catalog/policies/SCHEMA/{UC_CATALOG}.{UC_SCHEMA}").get("policies", [])), 0),
+            models=lambda: _attempt(lambda: len(list(w.registered_models.list(catalog_name=UC_CATALOG, schema_name=UC_SCHEMA))), 0),
+            published=lambda: _attempt(ontology_pages, {}),
+        )
+    r = sql_or_500(lambda: cached("context", 60, build))
+    host = get_workspace_host().rstrip("/")
+    explore = f"{host}/explore/data/{UC_CATALOG}/{UC_SCHEMA}"
+    agent_id = config().get("genie_agent_id")
+    onto = ontology.load()
+    pages = [{**pg, "state": r["published"].get(pg["display_name"])} for pg in onto["pages"]]
+    return {
+        **{k: r[k] for k in ("layers", "objects", "policies", "models")},
+        "domain": onto["domain"],
+        "pages": pages,
+        "metric_views": [{**v, "url": f"{explore}/{v['name']}"} for v in onto["metric_views"]],
+        "semantics": onto["semantics"],
+        "published_domain": os.environ.get("ONTOLOGY_DOMAIN") or None,
+        "catalog": f"{UC_CATALOG}.{UC_SCHEMA}",
+        "rule_author": rs.ENDPOINT,
+        "code": {k: v for k, v in _attempt(code_links, {}).items() if k in ("semantics", "ontology", "agent", "rule_studio")},
+        "links": {
+            "schema": explore,
+            "agent": f"{host}/genie/rooms/{agent_id}" if agent_id else None,
+            "policies": f"{explore}?activeTab=policies",
+            "github_ontology": f"{GITHUB_REPO_URL}/tree/main/ontology" if GITHUB_REPO_URL else None,
+        },
     }
 
 
