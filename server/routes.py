@@ -501,6 +501,7 @@ def governance(request: Request):
         ],
         "tags": [{"tag": k, "columns": v} for k, v in tags.items()],
         "can_edit": is_access_admin(request),
+        "schema": f"{UC_CATALOG}.{UC_SCHEMA}",
         "catalog_url": f"{host}/explore/data/{UC_CATALOG}/{UC_SCHEMA}",
     }
 

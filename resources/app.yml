@@ -19,6 +19,11 @@ resources:
             name: DOL UI Claims Integrity Investigator
             space_id: ${var.genie_space_id}
             permission: CAN_RUN
+        - name: state-drops
+          uc_securable:
+            securable_full_name: ${var.catalog}.${var.schema}.state_drops
+            securable_type: VOLUME
+            permission: READ_VOLUME
         - name: persona-federal-analyst
           secret:
             scope: ${var.secret_scope}

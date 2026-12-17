@@ -7,8 +7,11 @@ from functools import lru_cache
 from databricks.sdk import WorkspaceClient
 
 IS_DATABRICKS_APP = bool(os.environ.get("DATABRICKS_APP_NAME"))
-UC_CATALOG = os.environ.get("UC_CATALOG", "lanl")
-UC_SCHEMA = os.environ.get("UC_SCHEMA", "dol_ui")
+# The app's volume resource resolves to /Volumes/catalog/schema/state_drops (or the dotted name), which pins the app
+# to the bundle target's schema.
+_volume = os.environ.get("UC_VOLUME", "").removeprefix("/Volumes/").replace("/", ".").strip(".").split(".")
+UC_CATALOG = _volume[0] if len(_volume) == 3 else os.environ.get("UC_CATALOG", "lanl")
+UC_SCHEMA = _volume[1] if len(_volume) == 3 else os.environ.get("UC_SCHEMA", "dol_ui")
 SECRET_SCOPE = os.environ.get("SECRET_SCOPE", "dol_ui")
 
 DEFAULT_PERSONA = "investigator"

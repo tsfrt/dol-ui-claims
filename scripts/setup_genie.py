@@ -1,7 +1,8 @@
 """Create or update the DOL UI integrity Genie agent and print its ID.
 
-Usage: python scripts/setup_genie.py [--space-id ID]
-Requires the Databricks CLI profile in DATABRICKS_CONFIG_PROFILE.
+Usage: python scripts/setup_genie.py [--space-id ID] [--profile P] [--catalog C] [--schema S] [--warehouse W] [--empty]
+--empty creates the space over a placeholder table, so a new workspace has a space ID to deploy the app with before
+the first pipeline run creates the tables; rerun with --space-id afterwards to attach them.
 """
 
 import argparse
@@ -10,8 +11,6 @@ import subprocess
 import uuid
 
 CLI = "/opt/homebrew/bin/databricks"
-NS = "lanl.dol_ui"
-WAREHOUSE = "688f49c732cf9083"
 TITLE = "DOL UI Claims Integrity Investigator"
 
 TABLES = {
@@ -51,17 +50,19 @@ def hexid():
     return uuid.uuid4().hex
 
 
-def serialized():
+def serialized(ns: str, empty: bool):
+    items = {"genie_bootstrap": "Placeholder until the pipeline creates the claims tables."} if empty else TABLES
+    tables = [{"identifier": f"{ns}.{t}", "description": [d]} for t, d in items.items()]
     return json.dumps({
         "version": 2,
         "config": {"sample_questions": sorted([{"id": hexid(), "question": [q]} for q in SAMPLE_QUESTIONS], key=lambda x: x["id"])},
-        "data_sources": {"tables": sorted([{"identifier": f"{NS}.{t}", "description": [d]} for t, d in TABLES.items()], key=lambda x: x["identifier"])},
+        "data_sources": {"tables": sorted(tables, key=lambda x: x["identifier"])},
         "instructions": {"text_instructions": [{"id": hexid(), "content": [INSTRUCTIONS]}]},
     })
 
 
-def api(method, path, body):
-    out = subprocess.run([CLI, "api", method, path, "--json", json.dumps(body)], capture_output=True, text=True)
+def api(method, path, body, profile=None):
+    out = subprocess.run([CLI, "api", method, path, "--json", json.dumps(body)] + (["-p", profile] if profile else []), capture_output=True, text=True)
     if out.returncode:
         raise SystemExit(out.stderr or out.stdout)
     return json.loads(out.stdout or "{}")
@@ -70,10 +71,19 @@ def api(method, path, body):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--space-id")
+    ap.add_argument("--profile")
+    ap.add_argument("--catalog", default="lanl")
+    ap.add_argument("--schema", default="dol_ui")
+    ap.add_argument("--warehouse", default="688f49c732cf9083")
+    ap.add_argument("--empty", action="store_true")
     a = ap.parse_args()
-    body = {"title": TITLE, "description": "Investigates UI claimants across state claims, federal intel, rules findings, ML scores, and identity links.", "warehouse_id": WAREHOUSE, "serialized_space": serialized()}
+    if a.empty:
+        api("post", "/api/2.0/sql/statements", {"warehouse_id": a.warehouse, "wait_timeout": "50s",
+            "statement": f"CREATE TABLE IF NOT EXISTS {a.catalog}.{a.schema}.genie_bootstrap (note STRING)"}, a.profile)
+    body = {"title": TITLE, "description": "Investigates UI claimants across state claims, federal intel, rules findings, ML scores, and identity links.",
+            "warehouse_id": a.warehouse, "serialized_space": serialized(f"{a.catalog}.{a.schema}", a.empty)}
     if a.space_id:
-        res = api("patch", f"/api/2.0/genie/spaces/{a.space_id}", body)
+        res = api("patch", f"/api/2.0/genie/spaces/{a.space_id}", body, a.profile)
     else:
-        res = api("post", "/api/2.0/genie/spaces", body)
+        res = api("post", "/api/2.0/genie/spaces", body, a.profile)
     print(res.get("space_id"))

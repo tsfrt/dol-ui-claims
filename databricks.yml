@@ -45,8 +45,8 @@ variables:
     description: Genie agent used for Agent mode case reviews (created by scripts/setup_genie.py)
     default: 01f1c82fe86712eba67f29f01e08dc04
   app_principal:
-    description: Application ID of the app service principal (PII-cleared federal investigator)
-    default: 472dc3a6-18d1-4b80-88cf-57d27f66b3d1
+    description: Application ID of the app service principal (PII-cleared federal investigator); empty resolves it from app_name at run time
+    default: ""
   persona_federal_principal:
     description: Application ID of the federal analyst persona (all states, no PII clearance)
     default: 743cd53d-60cd-42cf-8ab8-6d32d72ea1f3
@@ -74,6 +74,22 @@ targets:
       host: https://fevm-serverless-stable-blj52t.cloud.databricks.com
       profile: fevm-serverless-stable-blj52t
       root_path: ~/.bundle/${bundle.name}/${bundle.target}
+
+  s6slm9:
+    mode: development
+    workspace:
+      host: https://fevm-serverless-stable-s6slm9.cloud.databricks.com
+      profile: fevm-s6slm9
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: labstat
+      schema: dol_ui
+      warehouse_id: "67dcea64290ee158"
+      zerobus_endpoint: https://7474653101643506.zerobus.us-east-1.cloud.databricks.com
+      zerobus_principal: c8d55354-52d7-47e6-a158-85612a89def4
+      genie_space_id: 01f1fa29a4cc102297418b16f5073446
+      persona_federal_principal: cf1a3257-737b-419f-8514-4f6d3cf6dd9f
+      persona_ca_principal: 1a5b3c25-7097-417e-bb97-16f880cf9a02
 
   prod:
     mode: production

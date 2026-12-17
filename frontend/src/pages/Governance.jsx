@@ -121,7 +121,7 @@ export default function Governance() {
           <div key={v.persona} className="span-4"><ViewCard v={v} you={v.persona === you} /></div>
         ))}
 
-        <Card className="span-7" title="ABAC policies on lanl.dol_ui" hint="Defined once at the schema; applied to every matching column">
+        <Card className="span-7" title={`ABAC policies on ${data.schema || "the schema"}`} hint="Defined once at the schema; applied to every matching column">
           <div className="gov-policies">
             {data.policies.map((p) => (
               <div key={p.name} className="gov-policy">

@@ -32,6 +32,8 @@ x-governance: &governance_task
       persona_federal_principal: ${var.persona_federal_principal}
       persona_ca_principal: ${var.persona_ca_principal}
       bundle_files_path: ${workspace.file_path}
+      app_name: ${var.app_name}
+      pipeline_id: ${resources.pipelines.dol_ui_etl.id}
 
 x-custom-rules: &custom_rules_task
   task_key: apply_custom_rules

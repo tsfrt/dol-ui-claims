@@ -20,5 +20,3 @@ resources:
       permissions:
         - level: CAN_RUN
           group_name: users
-        - level: CAN_VIEW
-          service_principal_name: ${var.app_principal}

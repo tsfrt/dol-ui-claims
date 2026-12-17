@@ -15,12 +15,21 @@ dbutils.widgets.text("persona_federal_principal", "")
 dbutils.widgets.text("persona_ca_principal", "")
 dbutils.widgets.text("warehouse_id", "")
 dbutils.widgets.text("bundle_files_path", "")
+dbutils.widgets.text("app_name", "")
+dbutils.widgets.text("pipeline_id", "")
 
+from databricks.sdk import WorkspaceClient
+from databricks.sdk.service.iam import AccessControlRequest, PermissionLevel
+
+w = WorkspaceClient()
 C = dbutils.widgets.get("catalog")
 S = dbutils.widgets.get("schema")
 T = f"{C}.{S}"
 runner = spark.sql("SELECT current_user()").first()[0]
 app_sp = dbutils.widgets.get("app_principal")
+app_name = dbutils.widgets.get("app_name")
+if not app_sp and app_name:
+    app_sp = w.apps.get(app_name).service_principal_client_id or ""
 persona_fed = dbutils.widgets.get("persona_federal_principal")
 persona_ca = dbutils.widgets.get("persona_ca_principal")
 
@@ -160,6 +169,8 @@ for principal in [persona_fed, persona_ca]:
         spark.sql(f"GRANT USE CATALOG ON CATALOG {C} TO `{principal}`")
         spark.sql(f"GRANT USE SCHEMA, SELECT ON SCHEMA {T} TO `{principal}`")
 if app_sp:
+    spark.sql(f"GRANT USE CATALOG ON CATALOG {C} TO `{app_sp}`")
+    spark.sql(f"GRANT USE SCHEMA, SELECT ON SCHEMA {T} TO `{app_sp}`")
     for table in ["ref_data_entitlements", "gold_custom_rule_findings"]:
         spark.sql(f"GRANT SELECT, MODIFY ON TABLE {T}.{table} TO `{app_sp}`")
     if spark.sql(f"SHOW VOLUMES IN {T} LIKE 'state_drops'").count():
@@ -172,12 +183,16 @@ display(spark.table(f"{T}.ref_data_entitlements"))
 # The analyst app links to the rules, training and agent source in this bundle, so its service principal needs read access.
 bundle_files = dbutils.widgets.get("bundle_files_path")
 if app_sp and bundle_files:
-    from databricks.sdk import WorkspaceClient
-    from databricks.sdk.service.iam import AccessControlRequest, PermissionLevel
-
-    w = WorkspaceClient()
     folder = w.workspace.get_status(bundle_files)
     w.permissions.update("directories", str(folder.object_id), access_control_list=[
         AccessControlRequest(service_principal_name=app_sp, permission_level=PermissionLevel.CAN_READ),
     ])
     print(f"granted CAN_READ on {bundle_files} to the app service principal")
+
+# The architecture page reads pipeline status; the grant lives here because the app's principal only exists after deploy.
+pipeline_id = dbutils.widgets.get("pipeline_id")
+if app_sp and pipeline_id:
+    w.permissions.update("pipelines", pipeline_id, access_control_list=[
+        AccessControlRequest(service_principal_name=app_sp, permission_level=PermissionLevel.CAN_VIEW),
+    ])
+    print(f"granted CAN_VIEW on pipeline {pipeline_id} to the app service principal")

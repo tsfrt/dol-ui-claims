@@ -7,7 +7,10 @@ Synthetic U.S. Department of Labor demo on Databricks:
 - **Detection:** three independent techniques flag fraud and ineligibility: Python rules, a behavioral ML model, and **Genie Agents in Agent mode**.
 - **App:** a Databricks App serves the analyst command center, and **Lakebase** stores configuration and analyst decisions.
 
-Workspace: [fevm-serverless-stable-blj52t](https://fevm-serverless-stable-blj52t.cloud.databricks.com/?o=7474656503943141) · Catalog/schema `lanl.dol_ui`
+Workspaces:
+
+- [fevm-serverless-stable-blj52t](https://fevm-serverless-stable-blj52t.cloud.databricks.com/?o=7474656503943141): catalog/schema `lanl.dol_ui`, targets `dev` and `prod`.
+- [fevm-serverless-stable-s6slm9](https://fevm-serverless-stable-s6slm9.cloud.databricks.com/?o=7474653101643506): catalog/schema `labstat.dol_ui`, target `s6slm9`.
 
 All person data is fake. Intel tables are modeled on SSA DMF, BOP SENTRY, HHS NDNH, SSA identity verification, Treasury Do Not Pay, and BLS LAUS. None of them are connected to those systems.
 
@@ -53,9 +56,18 @@ Personas: the service principals `dol-ui-persona-federal-analyst` and `dol-ui-pe
 
 ## Setup notes
 
+New workspace:
+
+1. Run `python scripts/setup_workspace.py --profile P --catalog C --warehouse W`. It creates the schema, the `state_drops` volume, secret scope `dol_ui`, and the Zerobus and persona service principals with their OAuth secrets. Then it prints the bundle variables for a new target.
+2. Run `python scripts/setup_genie.py --profile P --catalog C --warehouse W --empty` to get a Genie space ID before the tables exist, and add it to the target.
+3. Run `databricks bundle deploy -t T`, apply `prisma/migrations` to the `production` Lakebase branch, and grant the app's service principal DML on the `public` tables.
+4. Run `databricks bundle run dol_ui_app -t T`, then `dol_ui_orchestrate`. Finally, rerun `setup_genie.py --space-id ID` to attach the tables.
+
+The app reads its catalog and schema from its `state-drops` volume resource. The governance task looks up the app's service principal by name and grants it catalog access and `CAN_VIEW` on the pipeline.
+
 - Zerobus producer service principal `dol-ui-zerobus-producer`. Its OAuth secret is in secret scope `dol_ui` (`zerobus_client_id`, `zerobus_client_secret`). The seed task re-grants `MODIFY`/`SELECT` on the landing table.
 - Create or update the Genie agent with `python scripts/setup_genie.py [--space-id ID]`. Its ID is stored in bundle var `genie_space_id` and in Lakebase `app_config.genie_agent_id`.
-- The app service principal needs `USE CATALOG lanl`, `USE SCHEMA` and `SELECT` on `lanl.dol_ui`, plus DML on the Lakebase `public` tables.
+- The app service principal needs `USE CATALOG`, `USE SCHEMA` and `SELECT` on the schema (granted by the governance task), plus DML on the Lakebase `public` tables.
 
 ## Local app
 
